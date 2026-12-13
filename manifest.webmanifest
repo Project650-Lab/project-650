@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Project 650",
+  "short_name": "Project 650",
+  "description": "离线学习工作台",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#ffffff",
+  "background_color": "#f4f6fb",
+  "icons": [
+    { "src": "icons/brand-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/brand-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/brand-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

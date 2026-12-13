@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Project 650">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Project 650，记录每一次进步。">
+  <title>Project 650 · 记录每一次进步</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.ico" type="image/x-icon" sizes="16x16 24x24 32x32 48x48 64x64">
+  <link rel="apple-touch-icon" href="icons/brand-apple-180.png" sizes="180x180">
+  <link rel="stylesheet" href="styles.css">
+  <script src="model.js" defer></script>
+  <script src="insights.js" defer></script>
+  <script src="charts.js" defer></script>
+  <script src="pwa.js" defer></script>
+  <script src="sync-config.js" defer></script>
+  <script src="sync-client.js" defer></script>
+  <script src="sync.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" id="skip-main" href="#main">跳到主要内容</a>
+  <aside class="sidebar" aria-label="侧边栏">
+    <a class="brand" href="#dashboard" aria-label="Project 650 首页"><img class="brand-mark" src="icons/brand-192.png" width="42" height="42" alt=""><span><strong>Project <b>650</b></strong><small>记录每一次进步</small></span></a>
+    <nav class="nav" aria-label="主导航">
+      <div class="nav-label">学习工作台</div>
+      <a href="#dashboard" data-page="dashboard"><span class="nav-icon icon-dashboard" aria-hidden="true"></span>首页概览</a>
+      <a href="#goals" data-page="goals"><span class="nav-icon icon-target" aria-hidden="true"></span>目标管理</a>
+      <a href="#archive" data-page="archive"><span class="nav-icon icon-star" aria-hidden="true">☆</span>成长档案</a>
+      <div class="nav-label">成绩数据</div>
+      <a href="#exams" data-page="exams"><span class="nav-icon icon-exams" aria-hidden="true"></span>考试管理</a>
+      <a href="#analysis" data-page="analysis"><span class="nav-icon icon-analysis" aria-hidden="true"></span>成绩分析</a>
+      <a href="#compare" data-page="compare"><span class="nav-icon icon-compare" aria-hidden="true"></span>历史对比</a>
+      <div class="nav-label">工作区</div>
+      <a href="#settings" data-page="settings"><span class="nav-icon icon-settings" aria-hidden="true"></span>设置中心</a>
+    </nav>
+    <a class="sidebar-foot" href="#settings"><div class="local-mark" aria-hidden="true">◉</div><div><strong id="sidebar-backup">本地备份</strong><small id="sidebar-backup-time">尚无导出记录</small></div><span class="version">V0.3.3 RC2</span></a>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-context"><a class="mobile-brand" href="#dashboard" aria-label="Project 650 首页"><img class="brand-mark" src="icons/brand-192.png" width="30" height="30" alt=""></a><span class="breadcrumb"><span class="crumb-base">学习工作区</span><span class="crumb-divider" aria-hidden="true">/</span><strong id="breadcrumb">首页概览</strong></span></div>
+      <div class="top-actions"><button id="theme-toggle" class="button icon-button" type="button" aria-label="切换到深色模式" title="切换到深色模式">☾</button><button class="button primary" id="quick-add" type="button"><span aria-hidden="true">＋</span> 新增考试</button></div>
+    </header>
+    <aside id="apple-install-guide" class="banner pwa-update" hidden><div><span>在 Safari 点「共享 → 添加到主屏幕」。Safari 与主屏幕 App 可能各自保存数据，换入口前请先导出备份。</span></div><a class="button quiet" href="#settings">安装与离线</a></aside>
+    <div id="lock-warning" class="banner error-banner pwa-update" hidden><span role="status">当前无法可靠写入，已进入只读模式。可以导出数据和打开的编辑草稿。</span><button class="button" id="retry-lock" type="button">重新检测写入权限</button></div>
+    <div id="pwa-update" class="banner pwa-update" hidden><span role="status" id="pwa-update-message">新版本已下载。</span><button class="button" id="pwa-apply" type="button">应用更新</button></div>
+    <aside id="sync-alert" hidden><span id="sync-alert-text" role="status"></span><button class="text-button" type="button" id="sync-handle">前往处理</button></aside>
+    <main id="main" tabindex="-1"><section class="card panel"><h1>正在启动 Project 650</h1><p>若页面一直无法打开，可进入<a class="text-button" href="./repair.html">程序修复页</a>。请勿清除网站数据，里面可能有你的成绩和备份。</p></section></main>
+  </div>
+  <nav class="mobile-nav" aria-label="手机导航">
+    <a href="#dashboard" data-page="dashboard" aria-label="首页概览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10H3Z M9 20v-7h6v7"/></svg>概览</a>
+    <a href="#exams" data-page="exams" aria-label="考试管理"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3 M9 3h6v4H9Z M9 11h6 M9 15h4"/></svg>考试</a>
+    <a href="#analysis" data-page="analysis" aria-label="成绩分析"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18 M7 16v-4 M12 16V8 M17 16V4"/></svg>分析</a>
+    <a href="#goals" data-page="goals" aria-label="目标管理"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 10a9 9 0 1 1-6.7-6.7 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M20.5 7h-4V3"/></svg>目标</a>
+    <button id="more-toggle" type="button" aria-controls="more-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>更多</button>
+  </nav>
+  <dialog id="more-menu" aria-labelledby="more-title">
+    <div class="dialog-head"><h2 id="more-title" tabindex="-1" autofocus>更多</h2><button class="button icon-button" id="more-close" type="button" aria-label="关闭更多菜单">×</button></div>
+    <nav aria-label="更多页面">
+    <a href="#compare" data-page="compare" aria-label="历史对比"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4 M21 17H4l4 4"/></svg>历史对比</a>
+    <a href="#archive" data-page="archive" aria-label="成长档案"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-4-7 4Z M9 8h6 M9 12h4"/></svg>成长档案</a>
+    <a href="#settings" data-page="settings" aria-label="设置中心"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M4 12h16 M4 18h16 M9 3.5v5 M15 9.5v5 M9 15.5v5"/></svg>设置中心</a>
+    </nav>
+  </dialog>
+
+  <dialog id="detail-drawer" aria-labelledby="detail-title">
+    <div class="dialog-head"><div><h2 id="detail-title" tabindex="-1" autofocus>考试详情</h2><p id="detail-sub"></p></div><form method="dialog"><button class="button icon-button" aria-label="关闭考试详情">×</button></form></div>
+    <div id="detail-content" class="dialog-body"></div>
+    <div id="detail-actions" class="dialog-foot"></div>
+  </dialog>
+  <dialog id="exam-dialog" aria-labelledby="exam-dialog-title">
+    <form id="exam-form" tabindex="-1">
+      <div class="dialog-head"><div><h2 id="exam-dialog-title" tabindex="-1">新增考试</h2><p>考试名称和日期为必填项。</p></div><strong id="phone-total" aria-live="polite"></strong><button class="button icon-button" id="exam-close" type="button" aria-label="关闭">×</button></div>
+      <p id="exam-invalid" role="alert"></p>
+      <div class="exam-scroll">
+        <div class="dialog-body" id="exam-fields"></div>
+        <div class="exam-recovery">
+          <p id="exam-lock-status" class="form-note" role="status"></p>
+          <div class="actions"><button class="button" id="exam-retry-lock" type="button" hidden>重新检测写入权限</button><button class="button" id="exam-draft" type="button">导出草稿</button><button class="button" id="exam-load-draft" type="button">载入草稿</button></div>
+          <input type="file" id="exam-draft-file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div id="entry-tools" role="group" aria-label="连续录入">
+        <button type="button" class="button quiet" id="entry-prev">上一项</button>
+        <button type="button" class="button quiet" id="entry-next">下一项</button>
+        <span class="entry-summary"><span id="entry-label"></span><strong id="entry-total" aria-live="polite"></strong></span>
+        <button type="button" class="button quiet" id="entry-done">完成</button>
+      </div>
+      <div class="dialog-foot"><span id="exam-preview" class="live-total" aria-live="polite"></span><div><button class="button" id="exam-cancel" type="button">取消</button><button class="button primary" id="exam-save" type="submit">保存考试</button></div></div>
+    </form>
+  </dialog>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text"><form method="dialog" class="confirm-form"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="actions"><button class="button" id="confirm-cancel" value="cancel" autofocus>取消</button><button class="button primary" value="confirm" id="confirm-action">确认</button></div></form></dialog>
+  <dialog id="file-dialog" aria-labelledby="file-title"><div class="confirm-form"><h2 id="file-title">导出文件</h2><p id="file-message" role="status">请将文件保存在只有你能访问的位置。</p><textarea id="file-text" aria-label="可手动复制的 JSON" readonly rows="5" hidden></textarea><div class="actions"><button type="button" class="button" id="file-share" hidden>系统分享</button><button type="button" class="button" id="file-download">下载 JSON</button><button type="button" class="button" id="file-copy">复制 JSON</button><button type="button" class="button primary" id="file-saved" hidden>文件已保存</button><form method="dialog"><button class="button">关闭</button></form></div></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

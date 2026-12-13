@@ -98,7 +98,7 @@
     pendingWrites += 1;
     pwa.render();
     try {
-      const result = await model.locked(() => {
+      const commit = () => model.locked(() => {
         acquired = true;
         const latestWire = model.readWire();
         if (expected !== undefined && latestWire !== expected) throw new Error('另一个页面已更新数据。请刷新预览后再试。');
@@ -111,8 +111,11 @@
         for (const original of kept) added.delete(original);
         next.originals = [...kept, ...added];
         if (changeData) next.lastChangeAt = model.now();
+        if (recovery && !fromCloud) sync?.pauseForRestore();
         return model.commit(next, { preserveHistory });
       }, controller.signal);
+      const result = recovery && sync && !fromCloud
+        ? await sync.withRestoreLock(commit,controller.signal) : await commit();
       // 其他页面可能在锁释放之后已提交，采用最新视图。
       wire = result.wire;
       envelope = model.unpack(wire);
@@ -886,7 +889,7 @@
     const goals = subjects.filter(s => before?.settings.subjectGoals[s.id] !== incoming.settings.subjectGoals[s.id]);
     const subjectChanges = goals.map(s => `${s.label} ${fmt(before?.settings.subjectGoals[s.id])} → ${fmt(incoming.settings.subjectGoals[s.id])}`).join('、');
     const impact = before ? `将移除 ${removed} 场，按编号替换 ${replaced} 场，新增 ${incoming.exams.length - replaced} 场，并保存替换前的自动恢复点。` : '当前数据不可用。成功恢复时会保存原始存储副本。';
-    ask(title, [`当前：${describe(before)}`, `替换后：${describe(incoming)}`, impact, subjectChanges ? `分科目标变化：${subjectChanges}` : ''].filter(Boolean).join('\n'), label, () => mutate(current => ({ ...current, data: incoming, history: withPoint(current, reason), generation: model.id(), recordVersions: {} }), { recovery: true, expected, changeData: true, message: '数据已替换。可在设置中查看恢复点或导出 JSON。' }));
+    ask(title, [`当前：${describe(before)}`, `替换后：${describe(incoming)}`, impact, subjectChanges ? `分科目标变化：${subjectChanges}` : ''].filter(Boolean).join('\n'), label, () => mutate(current => ({ ...current, data: incoming, history: withPoint(current, reason), generation: model.id(), recordVersions: {} }), { recovery: true, expected, changeData: true, message: '数据已替换。同步已暂停，请核对两端后再开启。' }));
   }
   function readRecovery(text) {
     const parsed = JSON.parse(text);
@@ -918,7 +921,7 @@
       backup: incoming.backup ?? current.backup,
       originals: [...new Set([...incoming.originals, ...(expected === null ? [] : [expected])])],
       generation: model.id()
-    }), { recovery: true, expected, preserveHistory: true, message: '完整迁移成功。请核对当前记录、手动备份和恢复点。' }));
+    }), { recovery: true, expected, preserveHistory: true, message: '完整迁移成功。同步已暂停，请核对当前记录、手动备份和恢复点。' }));
   }
   function deleteOriginal(index) {
     if (!canEdit() || typeof envelope.originals[index] !== 'string') return;

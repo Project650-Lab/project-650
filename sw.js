@@ -2,7 +2,7 @@
 
 // The release script replaces this inventory with SHA-256 digests of the exact program files.
 const inventory = /* release:start */ {
-  "index.html": "ab21335b46d2161b2859643cb5e1fbf71c83d047b6e8afa134468aa8af2509e8",
+  "index.html": "13118f47cf9c42057bf1b3359f6edef3e0c5cd1638b99a0e9e70620a48cdcbd1",
   "styles.css": "b10211ce07317524aeb0675309228cbf0a1eac3e4b97e89ee655293341cd417a",
   "model.js": "cb1c01b5d6e82cf452f2894824dbf892d1eca34b45238158db41a8fd980466cd",
   "insights.js": "5e209cf032c471d9c7f373c8a779a4eea73bf0060e69585154904fa54f2478bf",
@@ -10,8 +10,8 @@ const inventory = /* release:start */ {
   "pwa.js": "3a23c3bacd79356b9d8e000bf0be8cc5ed039c0885df17d4d8aaf30f493e674d",
   "sync-config.js": "7c31f68a9f76de62961e5317b7f30e16a789c0e003b07231af8f8a3339a33cd0",
   "sync-client.js": "396044bf3b171383e7e133a1d964e191354cb5325211672ec524c6a63191878d",
-  "sync.js": "a44c915f91274cfb5725a1dc250fee24b250d8e3d7558e6c724d448c008c135d",
-  "app.js": "d866c248bb232bff619f4bc2f4780b663aaa42fd6d664aedbc573955660444d8",
+  "sync.js": "cac26545b0c5acd8b4b4faa87aeef0f1af70497cfeea1b8fbf0af57023a00ef6",
+  "app.js": "ffade3b98e08accd782238dbbe6d6c12d3b0525db01c3b4a1bc134ddba715872",
   "manifest.webmanifest": "0019275b0cc708ff5ae5e06d0b1169400dd97a39215989daa7c159a83fa25e13",
   "icons/brand-192.png": "acb32204e3e2b53456ce417eb1ef44885128f7a920bb68c42eab98327b8a9bec",
   "icons/brand-512.png": "d5509321c120fe3a90961de3ad8ffeeb1f94f3ed6e80b037cbca5afe6457ea71",
@@ -21,7 +21,7 @@ const inventory = /* release:start */ {
   "repair.html": "087c4babb214ebf1af1b8be966526547c83c52258d7a2e8ad3137fad55151313",
   "repair.js": "47d6711a4dc23b2638d69562a99e532b92418d199ade6caea05c497e0b88dcc2"
 } /* release:end */;
-const releaseId = /* id:start */ 'ce20fc8294363573634f75ca' /* id:end */;
+const releaseId = /* id:start */ 'bfa7f057b42dc7ac0bca0ba7' /* id:end */;
 const entries = new Map(Object.entries(inventory).map(([path, hash]) => [new URL(path, self.registration.scope).href, hash]));
 const prefix = `project650.shell:${self.registration.scope}:`;
 const cacheName = prefix + releaseId;

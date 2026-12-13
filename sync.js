@@ -193,7 +193,7 @@ window.Project650Sync = function createSync(host) {
             ready(s,local);
             await protect(s,'恢复前本机',local,readMeta(s).base || 0);
             ready(s,local);
-            saveMeta(s,{...readMeta(s),paused:true,auto:null});
+            saveMeta(s,{...readMeta(s),paused:true,postponed:false,auto:null});
             await host.apply(copy.data,expected,()=>assertState(s),true);
             cloud.check(s);
             preview = null;
@@ -204,7 +204,7 @@ window.Project650Sync = function createSync(host) {
         });
       } catch(error) {
         if (sameSession(s)) update('同步失败',messages[error.message] || messages.ARCHIVE);
-      } finally { working=false; draw(); if (wakeAgain) { wakeAgain=false; wake(); } }
+      } finally { working=false; draw(); resumePolling(); }
     };
     if (mode === 'export') void execute();
     else host.ask(mode==='delete'?'删除这个同步恢复点？':'从恢复点恢复本机？',
@@ -237,10 +237,13 @@ window.Project650Sync = function createSync(host) {
   };
   let status = '', note = '', remote = null, preview = null, working = false;
   let wakeAgain = false;
+  const pollInterval = 30000;
+  let retryAt = 0, suspended = false;
+  const foreground = () => !suspended && !document.hidden;
   let timer, failures = 0, rerun = false, deferred = false, follow = false;
   const current = () => configured ? cloud.session() : null;
   function reset() {
-    clearTimeout(timer);
+    stopTimer(); retryAt = 0;
     preview = null; remote = null; status = ''; note = '';
     failures = 0; rerun = deferred = follow = false;
   }
@@ -304,15 +307,56 @@ window.Project650Sync = function createSync(host) {
     }
   };
   function update(value, message = '') { status = value; note = message; draw(); }
-  function schedule(ms = 650) {
+  // A single deadline owns polling, edit debounce and retry. Never queue missed ticks.
+  function stopTimer() {
     clearTimeout(timer);
+    timer = null;
+  }
+  function eligible() {
+    if (!configured || !foreground() || !navigator.onLine || preview) return false;
+    const s = current();
+    if (!s) return false;
+    const m = readMeta(s);
+    return automatic(s,m) && !m.postponed;
+  }
+  function schedule(ms = 650) {
+    stopTimer();
+    try {
+      if (!eligible()) return;
+      timer = setTimeout(() => {
+        timer = null;
+        try {
+          if (eligible() && !working) void run('auto');
+        } catch { draw(); }
+      },Math.max(ms,retryAt-Date.now()));
+    } catch { draw(); }
+  }
+  function resumePolling() {
+    if (wakeAgain) { wakeAgain = false; wake(); }
+    else if (follow) { follow = false; void run('review'); }
+    else if (rerun) { rerun = false; schedule(); }
+    else schedule(retryAt ? 0 : pollInterval);
+  }
+  // Serialize imports/restores with network acknowledgement, then take the business lock.
+  // A stale acknowledgement must never re-enable uploads after a restore.
+  function withRestoreLock(commit,signal) {
+    if (!configured) return commit();
+    return navigator.locks.request(cloud.prefix+'.run',{signal},commit);
+  }
+  function pauseForRestore() {
     if (!configured) return;
-    timer = setTimeout(() => {
-      try {
-        const s = current();
-        if (s && automatic(s,readMeta(s))) void run('auto');
-      } catch { update('同步失败',messages.STORAGE); }
-    },ms);
+    let s,m;
+    try {
+      s = current();
+      if (!s) return;
+      m = readMeta(s);
+    } catch (e) {
+      if (e.message==='CORRUPT') return; // already fail-closed, allow local recovery
+      throw e;
+    }
+    saveMeta(s,{...m,auto:null,paused:true,postponed:false});
+    reset();
+    update('未开启','恢复操作已暂停自动同步。请核对本机与云端，再决定是否同步。');
   }
   function changed() {
     if (!configured) return;
@@ -321,7 +365,10 @@ window.Project650Sync = function createSync(host) {
       if (!s) return;
       const m = readMeta(s);
       preview = null;
-      update(automatic(s,m) ? '待同步' : '未开启','本机已保存。');
+      if (m.postponed) { update('存在冲突','已暂缓，请手动核对。'); return; }
+      if (!automatic(s,m) && m.paused) { draw(); return; }
+      update(automatic(s,m) ? (navigator.onLine ? '待同步' : '等待联网') : '未开启','本机已保存。');
+      if (working) { rerun = true; return; }
       // The durable queue is the business snapshot itself compared to the last acknowledged hash.
       schedule();
     } catch { update('同步失败',messages.STORAGE); }
@@ -383,21 +430,25 @@ window.Project650Sync = function createSync(host) {
       update('同步失败',messages.SIZE);
       return;
     }
-    const clean = local.hash === m.hash && local.wire !== null;
+    const clean = local.hash === m.hash;
     const trusted = m.consent === s.sid && !m.paused;
     if (mode === 'auto' && trusted && clean && !m.pending) {
-      remote = await cloud.read(s,false);
+      const head = await cloud.read(s,false);
       ready(s,local);
+      if (!foreground() || !navigator.onLine) return;
+      remote = head;
       if (remote.revision === m.base) {
         update('已同步','已核对云端版本。');
         return;
       }
     }
+    if (mode==='auto' && (!foreground() || !navigator.onLine)) return;
     const row = await cloud.read(s,true);
     const original = row.revision ? (await validate(row.payload)).data : null;
     const server = original ? {...row,original,...await validate(official(original))} : row;
     const legacy = original && original.exams.length !== server.data.exams.length;
     ready(s,local);
+    if (mode==='auto' && !foreground()) return;
     remote = {revision:row.revision,updated_at:row.updated_at};
     if (mode === 'restore' && !row.revision) {
       preview = null;
@@ -476,10 +527,12 @@ window.Project650Sync = function createSync(host) {
       s = current();
       if (mode !== 'login' && !s) return;
       if (!navigator.locks?.request) fail('LOCK');
+      stopTimer(); retryAt = 0;
       working = true; draw();
       window.Project650Pwa?.render();
       // Serialize refresh-token rotation and sync metadata, never hold the local data lock over HTTP.
       await navigator.locks.request(cloud.prefix + '.run', async () => {
+        if (mode === 'auto' && !eligible()) return;
         if (mode === 'login') {
           reset();
           s = await cloud.login(credentials.email, credentials.password,epoch);
@@ -496,6 +549,7 @@ window.Project650Sync = function createSync(host) {
         await reconcile(s,mode,choice);
       });
       failures = 0;
+      retryAt = 0;
     } catch (error) {
       let code = error.message;
       if (error.name === 'QuotaExceededError' || error.name === 'SecurityError') code = 'STORAGE';
@@ -509,7 +563,8 @@ window.Project650Sync = function createSync(host) {
         }
         if (on && ['BUSY','STALE','NETWORK'].includes(code)) {
           deferred = code === 'BUSY';
-          if (!deferred && navigator.onLine) schedule(Math.min(120000,2000 * 2 ** Math.min(failures++,6)) + Math.random()*500);
+          retryAt = !deferred && navigator.onLine ?
+            Date.now() + Math.min(120000,2000 * 2 ** Math.min(failures++,6) + Math.random()*500) : 0;
         }
         update(code === 'NETWORK' && !navigator.onLine ? '等待联网' : code === 'BUSY' ? '待同步' : '同步失败',
           messages[code] || '未能安全完成同步。请检查本机空间、写入权限和云端配置。');
@@ -518,9 +573,7 @@ window.Project650Sync = function createSync(host) {
       working = false;
       draw();
       window.Project650Pwa?.render();
-      if (wakeAgain) { wakeAgain = false; wake(); }
-      else if (follow) { follow = false; void run('review'); }
-      else if (rerun) { rerun = false; schedule(); }
+      resumePolling();
     }
   }
 
@@ -614,18 +667,24 @@ window.Project650Sync = function createSync(host) {
     try { const s = current(); if (s) listCopies(s); } catch { draw(); }
   }
   function wake() {
-    if (!configured) return;
+    stopTimer();
+    if (!configured || !foreground() || !navigator.onLine) return;
+    if (working) { wakeAgain = true; return; }
     try {
       const s = current();
       if (!s) return;
-      if (automatic(s,readMeta(s))) schedule(120);
-      else if (!preview) void run('check');
+      const m = readMeta(s);
+      if (m.postponed) { update('存在冲突','已暂缓，请手动核对。'); return; }
+      if (automatic(s,m)) schedule(0);
+      else draw(); // login and manual actions perform their own explicit checks
     } catch { update('同步失败',messages.STORAGE); }
   }
   if (configured) {
     window.addEventListener('online',wake);
-    window.addEventListener('pageshow',event=>{ if (event.persisted) wake(); });
-    document.addEventListener('visibilitychange',()=>{if (!document.hidden) wake();});
+    window.addEventListener('offline',()=>{stopTimer(); retryAt=0;});
+    window.addEventListener('pagehide',()=>{suspended=true;stopTimer();});
+    window.addEventListener('pageshow',event=>{ suspended=false; if (event.persisted) wake(); });
+    document.addEventListener('visibilitychange',()=>{if (document.hidden) stopTimer(); else wake();});
     window.addEventListener('storage',event=>{
       if (event.key === cloud.authKey || event.key === cloud.barrier || event.key === null) {
         cloud.cancelInvalid();
@@ -637,10 +696,19 @@ window.Project650Sync = function createSync(host) {
         if (working) wakeAgain = true; else wake();
       }
       else if (event.key === model.key) changed();
-      else if (event.key?.startsWith(cloud.prefix + '.meta.')) draw();
+      else if (event.key?.startsWith(cloud.prefix + '.meta.')) {
+        try {
+          const s = current();
+          if (s && event.key===metaKey(s)) {
+            const m=readMeta(s);
+            if (!automatic(s,m) || m.postponed) { stopTimer(); preview=null; status=m.postponed?'存在冲突':'未开启'; note=''; }
+            else if (!timer && !working && !preview) schedule(pollInterval);
+          }
+        } catch { stopTimer(); }
+        draw();
+      }
     });
-    setInterval(()=>{if (!document.hidden && !working && !preview) schedule(0);},120000);
     document.addEventListener('close',()=>{ if (deferred) { deferred = false; schedule(); } },true);
   }
-  return { mount, changed, wake, get working(){return working;} };
+  return { mount, changed, wake, withRestoreLock, pauseForRestore, get working(){return working;} };
 };

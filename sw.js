@@ -2,16 +2,16 @@
 
 // The release script replaces this inventory with SHA-256 digests of the exact program files.
 const inventory = /* release:start */ {
-  "index.html": "13118f47cf9c42057bf1b3359f6edef3e0c5cd1638b99a0e9e70620a48cdcbd1",
+  "index.html": "9e355362339db09feef0387092cb98f4de1ac85b88267ba51a637ccb85290704",
   "styles.css": "b10211ce07317524aeb0675309228cbf0a1eac3e4b97e89ee655293341cd417a",
   "model.js": "cb1c01b5d6e82cf452f2894824dbf892d1eca34b45238158db41a8fd980466cd",
   "insights.js": "5e209cf032c471d9c7f373c8a779a4eea73bf0060e69585154904fa54f2478bf",
   "charts.js": "9ebd69677fa8dcb7301e5befc269d343780310b18de0966e88d373b973504fd1",
-  "pwa.js": "3a23c3bacd79356b9d8e000bf0be8cc5ed039c0885df17d4d8aaf30f493e674d",
+  "pwa.js": "22c9ac10f3e2005bc6a8a2246a3d978052eba42993ecdee248c66a9ced0c83ae",
   "sync-config.js": "7c31f68a9f76de62961e5317b7f30e16a789c0e003b07231af8f8a3339a33cd0",
-  "sync-client.js": "396044bf3b171383e7e133a1d964e191354cb5325211672ec524c6a63191878d",
-  "sync.js": "cac26545b0c5acd8b4b4faa87aeef0f1af70497cfeea1b8fbf0af57023a00ef6",
-  "app.js": "ffade3b98e08accd782238dbbe6d6c12d3b0525db01c3b4a1bc134ddba715872",
+  "sync-client.js": "fdcea1d20c50c7c87bbf638d8058b8b31992242697b73f61e166f4f08b9a86ff",
+  "sync.js": "a4bb0de0077fc34ae86d3090fafce7a23e8b79290fe6e33b73644cc3b8676362",
+  "app.js": "ed19a18b15ee24bfa307548daab7da70b6fb9b892740495b254b8c8762f28a98",
   "manifest.webmanifest": "0019275b0cc708ff5ae5e06d0b1169400dd97a39215989daa7c159a83fa25e13",
   "icons/brand-192.png": "acb32204e3e2b53456ce417eb1ef44885128f7a920bb68c42eab98327b8a9bec",
   "icons/brand-512.png": "d5509321c120fe3a90961de3ad8ffeeb1f94f3ed6e80b037cbca5afe6457ea71",
@@ -21,7 +21,7 @@ const inventory = /* release:start */ {
   "repair.html": "087c4babb214ebf1af1b8be966526547c83c52258d7a2e8ad3137fad55151313",
   "repair.js": "47d6711a4dc23b2638d69562a99e532b92418d199ade6caea05c497e0b88dcc2"
 } /* release:end */;
-const releaseId = /* id:start */ 'bfa7f057b42dc7ac0bca0ba7' /* id:end */;
+const releaseId = /* id:start */ '8412e98c2717e885a2332086' /* id:end */;
 const entries = new Map(Object.entries(inventory).map(([path, hash]) => [new URL(path, self.registration.scope).href, hash]));
 const prefix = `project650.shell:${self.registration.scope}:`;
 const cacheName = prefix + releaseId;

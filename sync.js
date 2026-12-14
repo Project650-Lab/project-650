@@ -176,7 +176,11 @@ window.Project650Sync = function createSync(host) {
     const expected = model.readWire();
     const execute = async () => {
       if (!sameSession(s) || working) return;
-      working = true; draw();
+      if (window.Project650Pwa?.busy) {
+        update('待同步','程序正在更新或修复，请稍后再操作恢复点。');
+        return;
+      }
+      working = true; draw(); window.Project650Pwa?.render();
       try {
         await navigator.locks.request(cloud.prefix+'.run',async()=>{
           cloud.check(s);
@@ -204,7 +208,7 @@ window.Project650Sync = function createSync(host) {
         });
       } catch(error) {
         if (sameSession(s)) update('同步失败',messages[error.message] || messages.ARCHIVE);
-      } finally { working=false; draw(); resumePolling(); }
+      } finally { working=false; draw(); window.Project650Pwa?.render(); resumePolling(); }
     };
     if (mode === 'export') void execute();
     else host.ask(mode==='delete'?'删除这个同步恢复点？':'从恢复点恢复本机？',
@@ -229,21 +233,30 @@ window.Project650Sync = function createSync(host) {
     CORRUPT:'本机登录或同步状态损坏。请重置下方同步状态，再登录核对。请勿清除网站数据。',
     LOGIN:'邮箱或密码有误，或账户尚未确认。', EXPIRED:'登录已过期，请重新登录并确认同步方向。',
     SESSION:'会话不可用，请重新登录。', NETWORK:'网络或云端暂不可用，本机记录保留。',
-    DENIED:'请求被拒绝。请检查项目、权限和快照大小。', FORMAT:'数据格式或版本不兼容，已停止同步。',
-    LOCAL:'本机数据需要先恢复或检查，云端未被覆盖。', SIZE:'同步快照超过 1 MiB。请先导出本机 JSON，精简后再同步。已停止自动重试。',
-    ARCHIVE:'恢复点操作失败或超时，未继续覆盖。请检查空间并重新查看列表。', BUSY:'请先完成编辑或关闭弹窗，再同步。',
+    DENIED:'请求被拒绝。自动检查暂停。请核对项目和权限后点「立即同步」。', FORMAT:'数据格式或版本不兼容。已暂停，请确认两端版本及数据后点「立即同步」。',
+    LOCAL:'本机数据异常，已暂停。请先备份并检查本机档案，再点「立即同步」。', SIZE:'同步快照超过 1 MiB。请先导出本机 JSON，精简后再同步。已停止自动重试，调整后可点「立即同步」。',
+    ARCHIVE:'恢复点操作失败或超时，未继续覆盖。请检查空间和权限，重新查看列表后点「立即同步」。', BUSY:'请先完成编辑或关闭弹窗，再同步。',
     STALE:'账户或本机内容已变动，请重新检查。', RACE:'云端版本已变化，正在重新核对。',
-    LOCK:'未取得可靠写入锁，已暂停同步。', STORAGE:'本机空间或存储权限不足，请保留 JSON 备份。'
+    LOCK:'未取得可靠写入锁，已暂停同步。', STORAGE:'本机空间或存储权限不足，请保留 JSON 备份。修复后点「立即同步」。'
   };
   let status = '', note = '', remote = null, preview = null, working = false;
   let wakeAgain = false;
+  // Page-local latch. Never change consent or clear a pending receipt on failure.
+  let stopped = '';
+  function halt(code) {
+    stopped = code;
+    stopTimer();
+    retryAt = 0;
+    wakeAgain = follow = rerun = false;
+    update('同步失败', messages[code]);
+  }
   const pollInterval = 30000;
   let retryAt = 0, suspended = false;
   const foreground = () => !suspended && !document.hidden;
   let timer, failures = 0, rerun = false, deferred = false, follow = false;
   const current = () => configured ? cloud.session() : null;
   function reset() {
-    stopTimer(); retryAt = 0;
+    stopTimer(); retryAt = 0; stopped = "";
     preview = null; remote = null; status = ''; note = '';
     failures = 0; rerun = deferred = follow = false;
   }
@@ -313,7 +326,7 @@ window.Project650Sync = function createSync(host) {
     timer = null;
   }
   function eligible() {
-    if (!configured || !foreground() || !navigator.onLine || preview) return false;
+    if (stopped || !configured || !foreground() || !navigator.onLine || preview) return false;
     const s = current();
     if (!s) return false;
     const m = readMeta(s);
@@ -339,9 +352,23 @@ window.Project650Sync = function createSync(host) {
   }
   // Serialize imports/restores with network acknowledgement, then take the business lock.
   // A stale acknowledgement must never re-enable uploads after a restore.
-  function withRestoreLock(commit,signal) {
+  async function withRestoreLock(commit) {
     if (!configured) return commit();
-    return navigator.locks.request(cloud.prefix+'.run',{signal},commit);
+    const wait = new AbortController();
+    const timeout = setTimeout(()=>wait.abort(),5000);
+    let entered = false;
+    try {
+      return await navigator.locks.request(cloud.prefix+'.run',{signal:wait.signal},()=>{
+        entered = true;
+        clearTimeout(timeout);
+        return commit();
+      });
+    } catch (err) {
+      if (!entered && wait.signal.aborted && err.name === 'AbortError') {
+        throw Object.assign(new Error('同步正在进行，尚未恢复。请待同步结束后重试。'),{code:'SYNC_WAIT'});
+      }
+      throw err;
+    } finally { clearTimeout(timeout); }
   }
   function pauseForRestore() {
     if (!configured) return;
@@ -367,6 +394,8 @@ window.Project650Sync = function createSync(host) {
       preview = null;
       if (m.postponed) { update('存在冲突','已暂缓，请手动核对。'); return; }
       if (!automatic(s,m) && m.paused) { draw(); return; }
+      if (stopped === 'SIZE' || stopped === 'LOCAL') stopped = '';
+      if (stopped) { draw(); return; }
       update(automatic(s,m) ? (navigator.onLine ? '待同步' : '等待联网') : '未开启','本机已保存。');
       if (working) { rerun = true; return; }
       // The durable queue is the business snapshot itself compared to the last acknowledged hash.
@@ -427,7 +456,7 @@ window.Project650Sync = function createSync(host) {
     const local = await localCopy();
     ready(s,local);
     if (mode==='auto' && m.blocked === local.hash) {
-      update('同步失败',messages.SIZE);
+      halt('SIZE');
       return;
     }
     const clean = local.hash === m.hash;
@@ -526,6 +555,8 @@ window.Project650Sync = function createSync(host) {
       epoch = cloud.generation();
       s = current();
       if (mode !== 'login' && !s) return;
+      if (mode === 'auto' && stopped) return;
+      if (mode !== 'auto') stopped = '';
       if (!navigator.locks?.request) fail('LOCK');
       stopTimer(); retryAt = 0;
       working = true; draw();
@@ -561,6 +592,10 @@ window.Project650Sync = function createSync(host) {
           preview = null;
           follow = true;
         }
+        if (s && ['FORMAT','DENIED','ARCHIVE','LOCAL','SIZE','STORAGE'].includes(code)) {
+          halt(code);
+          return;
+        }
         if (on && ['BUSY','STALE','NETWORK'].includes(code)) {
           deferred = code === 'BUSY';
           retryAt = !deferred && navigator.onLine ?
@@ -577,7 +612,7 @@ window.Project650Sync = function createSync(host) {
     }
   }
 
-  const consent = '示例考试留在本机。同步全部正式考试（含分数、排名、人数和复盘）、目标计划和主题。云端按账户保存，在东京项目中可由管理员读取。不会上传密码、令牌、本地备份、隔离原件或恢复点。不同账户共用本机档案，换号请先核对归属。';
+  const consent = '示例考试留在本机。同步全部正式考试（含分数、排名、人数和复盘）、目标计划和主题。云端按账户保存，在该项目中可由管理员读取。不会上传密码、令牌、本地备份、隔离原件或恢复点。不同账户共用本机档案，换号请先核对归属。';
   function confirmMode(mode) {
     const s = current();
     if (!s) return;
@@ -683,8 +718,12 @@ window.Project650Sync = function createSync(host) {
     window.addEventListener('online',wake);
     window.addEventListener('offline',()=>{stopTimer(); retryAt=0;});
     window.addEventListener('pagehide',()=>{suspended=true;stopTimer();});
-    window.addEventListener('pageshow',event=>{ suspended=false; if (event.persisted) wake(); });
-    document.addEventListener('visibilitychange',()=>{if (document.hidden) stopTimer(); else wake();});
+    window.addEventListener('pageshow',event=>{
+      const resume = suspended || event.persisted;
+      suspended=false;
+      if (resume && !document.hidden) wake();
+    });
+    document.addEventListener('visibilitychange',()=>{if (document.hidden) stopTimer(); else { suspended=false; wake(); }});
     window.addEventListener('storage',event=>{
       if (event.key === cloud.authKey || event.key === cloud.barrier || event.key === null) {
         cloud.cancelInvalid();

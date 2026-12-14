@@ -212,5 +212,5 @@
     exam.addEventListener('close', resize);
     resize();
   }
-  window.Project650Pwa = { appleMobile, render, focusEntry, guard: callback => { updateGuard = callback; render(); } };
+  window.Project650Pwa = { appleMobile, render, focusEntry, get busy(){ return busy; }, guard: callback => { updateGuard = callback; render(); } };
 })();

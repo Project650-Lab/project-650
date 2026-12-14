@@ -1,7 +1,14 @@
 'use strict';
 window.Project650Cloud = (() => {
   const { url, publishableKey } = window.Project650CloudConfig || {};
-  const configured = /^https:\/\/[a-z0-9]{12,40}\.supabase\.co$/.test(url) &&
+  // A copied package must not activate the wrong backend on either Pages origin.
+  const validUrl = typeof url === 'string' && /^https:\/\/[a-z0-9]{12,40}\.supabase\.co$/.test(url);
+  const backend = validUrl && new URL(url).hostname;
+  const isLab = backend === 'ipdougvpswdilscvdtdn.supabase.co';
+  const loopback = ['127.0.0.1','localhost'].includes(location.hostname);
+  const allowedOrigin = loopback ? isLab :
+    location.protocol === 'https:' && location.host === (isLab ? 'project650-lab.github.io' : 'qal12sa.github.io');
+  const configured = allowedOrigin && validUrl &&
     /^sb_publishable_[A-Za-z0-9_-]{16,160}$/.test(publishableKey);
   const prefix = 'project650.sync.v1.' + (configured ? new URL(url).hostname : 'offline');
   const authKey = prefix + '.auth';

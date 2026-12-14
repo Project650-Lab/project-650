@@ -92,30 +92,33 @@
       return false;
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    let timer;
     let acquired = false;
     let dataChanged = false;
     pendingWrites += 1;
     pwa.render();
     try {
-      const commit = () => model.locked(() => {
-        acquired = true;
-        const latestWire = model.readWire();
-        if (expected !== undefined && latestWire !== expected) throw new Error('另一个页面已更新数据。请刷新预览后再试。');
-        const latest = model.unpack(latestWire);
-        if (latest.unsupported || (!latest.data && !recovery)) throw new Error('最新数据无法安全写入。请先查看恢复提示。');
-        const next = change(latest);
-        dataChanged = !same(latest.data, next.data);
-        const kept = latest.originals.filter((_, index) => index !== deleteOriginalIndex);
-        const added = new Set([...next.originals, ...(latest.issues.length && latestWire !== null ? [latestWire] : [])]);
-        for (const original of kept) added.delete(original);
-        next.originals = [...kept, ...added];
-        if (changeData) next.lastChangeAt = model.now();
-        if (recovery && !fromCloud) sync?.pauseForRestore();
-        return model.commit(next, { preserveHistory });
-      }, controller.signal);
+      const commit = () => {
+        timer = setTimeout(() => controller.abort(), 5000);
+        return model.locked(() => {
+          acquired = true;
+          const latestWire = model.readWire();
+          if (expected !== undefined && latestWire !== expected) throw new Error('另一个页面已更新数据。请刷新预览后再试。');
+          const latest = model.unpack(latestWire);
+          if (latest.unsupported || (!latest.data && !recovery)) throw new Error('最新数据无法安全写入。请先查看恢复提示。');
+          const next = change(latest);
+          dataChanged = !same(latest.data, next.data);
+          const kept = latest.originals.filter((_, index) => index !== deleteOriginalIndex);
+          const added = new Set([...next.originals, ...(latest.issues.length && latestWire !== null ? [latestWire] : [])]);
+          for (const original of kept) added.delete(original);
+          next.originals = [...kept, ...added];
+          if (changeData) next.lastChangeAt = model.now();
+          if (recovery && !fromCloud) sync?.pauseForRestore();
+          return model.commit(next, { preserveHistory });
+        }, controller.signal);
+      };
       const result = recovery && sync && !fromCloud
-        ? await sync.withRestoreLock(commit,controller.signal) : await commit();
+        ? await sync.withRestoreLock(commit) : await commit();
       // 其他页面可能在锁释放之后已提交，采用最新视图。
       wire = result.wire;
       envelope = model.unpack(wire);
@@ -126,6 +129,11 @@
       if (message || capacityNotice) toast([message, capacityNotice].filter(Boolean).join(' '));
       return true;
     } catch (error) {
+      if (error.code === 'SYNC_WAIT') {
+        if (quiet) throw error;
+        toast(error.message, true);
+        return false;
+      }
       if (!acquired) writeMode = 'readonly';
       refresh();
       render();
